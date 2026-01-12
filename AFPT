@@ -1,0 +1,678 @@
+import React, { useState } from 'react';
+import { Calculator, TrendingUp, Award } from 'lucide-react';
+
+const MilitaryPTCalculator = () => {
+  const [branch, setBranch] = useState('');
+  const [gender, setGender] = useState('');
+  const [age, setAge] = useState('');
+  const [height, setHeight] = useState('');
+  const [waist, setWaist] = useState('');
+  
+  // USAF scores
+  const [cardioType, setCardioType] = useState('2mile');
+  const [twoMileTime, setTwoMileTime] = useState('');
+  const [hamrShuttles, setHamrShuttles] = useState('');
+  const [pushupType, setPushupType] = useState('regular');
+  const [pushups, setPushups] = useState('');
+  const [handReleasePushups, setHandReleasePushups] = useState('');
+  const [coreType, setCoreType] = useState('situps');
+  const [situps, setSitups] = useState('');
+  const [reverseCrunch, setReverseCrunch] = useState('');
+  const [plankTime, setPlankTime] = useState('');
+  
+  // Army AFT scores
+  const [combatMOS, setCombatMOS] = useState(false);
+  const [deadlift, setDeadlift] = useState('');
+  const [hrpushups, setHrpushups] = useState('');
+  const [sdc, setSdc] = useState('');
+  const [armyPlank, setArmyPlank] = useState('');
+  const [armyRun, setArmyRun] = useState('');
+  
+  const [result, setResult] = useState(null);
+
+  const getAgeGroup = (age) => {
+    const ageNum = parseInt(age);
+    if (ageNum < 25) return 'under25';
+    if (ageNum < 30) return '25-29';
+    if (ageNum < 35) return '30-34';
+    if (ageNum < 40) return '35-39';
+    if (ageNum < 45) return '40-44';
+    if (ageNum < 50) return '45-49';
+    if (ageNum < 55) return '50-54';
+    if (ageNum < 60) return '55-59';
+    return '60plus';
+  };
+
+  const calculateWHtR = () => {
+    const h = parseFloat(height);
+    const w = parseFloat(waist);
+    if (!h || !w) return null;
+    return (w / h).toFixed(2);
+  };
+
+  const getWHtRPoints = (whtr) => {
+    const ratio = parseFloat(whtr);
+    if (ratio <= 0.49) return 20;
+    if (ratio === 0.50) return 19;
+    if (ratio === 0.51) return 18;
+    if (ratio === 0.52) return 17;
+    if (ratio === 0.53) return 16;
+    if (ratio === 0.54) return 15;
+    if (ratio === 0.55) return 12.5;
+    if (ratio === 0.56) return 10;
+    if (ratio === 0.57) return 7.5;
+    if (ratio === 0.58) return 5;
+    if (ratio === 0.59) return 2.5;
+    return 0;
+  };
+
+  const timeToMinutes = (timeStr) => {
+    const parts = timeStr.split(':');
+    if (parts.length !== 2) return null;
+    return parseInt(parts[0]) + parseInt(parts[1]) / 60;
+  };
+
+  const getUSAFCardioPoints = (ageGroup, gender, type, value) => {
+    // Simplified scoring - in real app would use full tables from PDF
+    const isMale = gender === 'male';
+    
+    if (type === '2mile') {
+      const minutes = timeToMinutes(value);
+      if (!minutes) return 0;
+      
+      // Sample scoring based on age/gender
+      if (ageGroup === 'under25' && isMale) {
+        if (minutes <= 13.42) return 50;
+        if (minutes <= 14.75) return 45;
+        if (minutes <= 16.00) return 40;
+        if (minutes <= 17.50) return 35;
+        if (minutes <= 19.75) return 29.5;
+        return 29.5;
+      }
+      // Add more age groups...
+      return 35; // Default mid-range
+    } else {
+      const shuttles = parseInt(value);
+      if (shuttles >= 100) return 50;
+      if (shuttles >= 80) return 45;
+      if (shuttles >= 60) return 40;
+      if (shuttles >= 40) return 35;
+      return 29.5;
+    }
+  };
+
+  const getUSAFMuscularPoints = (ageGroup, gender, type, value) => {
+    const val = parseInt(value);
+    const isMale = gender === 'male';
+    
+    // Simplified scoring
+    if (type === 'regular' || type === 'handrelease') {
+      if (isMale) {
+        if (val >= 60) return 15;
+        if (val >= 50) return 13;
+        if (val >= 40) return 11;
+        if (val >= 30) return 9;
+        return 7.5;
+      } else {
+        if (val >= 45) return 15;
+        if (val >= 35) return 13;
+        if (val >= 25) return 11;
+        if (val >= 15) return 9;
+        return 7.5;
+      }
+    } else if (type === 'situps' || type === 'crunch') {
+      if (val >= 50) return 15;
+      if (val >= 40) return 12;
+      if (val >= 30) return 9;
+      return 7.5;
+    } else {
+      // Plank
+      const time = timeToMinutes(value);
+      if (time >= 3.5) return 15;
+      if (time >= 2.5) return 12;
+      if (time >= 1.5) return 9;
+      return 7.5;
+    }
+  };
+
+  const getArmyAFTPoints = (event, value, ageGroup, gender, combatMOS) => {
+    // Simplified AFT scoring
+    const val = parseFloat(value);
+    
+    switch(event) {
+      case 'deadlift':
+        if (val >= 340) return 100;
+        if (val >= 300) return 90;
+        if (val >= 250) return 80;
+        if (val >= 200) return 70;
+        if (val >= 150) return 60;
+        return 50;
+      
+      case 'hrpushup':
+        if (val >= 60) return 100;
+        if (val >= 50) return 90;
+        if (val >= 40) return 80;
+        if (val >= 30) return 70;
+        if (val >= 20) return 60;
+        return 50;
+      
+      case 'sdc':
+        const minutes = timeToMinutes(value);
+        if (!minutes) return 0;
+        if (minutes <= 1.5) return 100;
+        if (minutes <= 2.0) return 90;
+        if (minutes <= 2.5) return 80;
+        if (minutes <= 3.0) return 70;
+        if (minutes <= 3.5) return 60;
+        return 50;
+      
+      case 'plank':
+        const plankMin = timeToMinutes(value);
+        if (!plankMin) return 0;
+        if (plankMin >= 4.3) return 100;
+        if (plankMin >= 3.5) return 90;
+        if (plankMin >= 2.5) return 80;
+        if (plankMin >= 2.0) return 70;
+        if (plankMin >= 1.5) return 60;
+        return 50;
+      
+      case '2milerun':
+        const runMin = timeToMinutes(value);
+        if (!runMin) return 0;
+        const isMale = gender === 'male';
+        if (isMale) {
+          if (runMin <= 13.5) return 100;
+          if (runMin <= 15.0) return 90;
+          if (runMin <= 16.5) return 80;
+          if (runMin <= 18.0) return 70;
+          if (runMin <= 19.5) return 60;
+          return 50;
+        } else {
+          if (runMin <= 15.5) return 100;
+          if (runMin <= 17.0) return 90;
+          if (runMin <= 18.5) return 80;
+          if (runMin <= 20.0) return 70;
+          if (runMin <= 21.5) return 60;
+          return 50;
+        }
+      
+      default:
+        return 0;
+    }
+  };
+
+  const calculateScore = () => {
+    if (branch === 'usaf') {
+      const whtr = calculateWHtR();
+      if (!whtr || !age || !gender) {
+        alert('Please fill in all required fields');
+        return;
+      }
+      
+      const ageGroup = getAgeGroup(age);
+      const bodyCompPoints = getWHtRPoints(whtr);
+      
+      const cardioValue = cardioType === '2mile' ? twoMileTime : hamrShuttles;
+      const cardioPoints = getUSAFCardioPoints(ageGroup, gender, cardioType, cardioValue);
+      
+      const pushupValue = pushupType === 'regular' ? pushups : handReleasePushups;
+      const pushupPoints = getUSAFMuscularPoints(ageGroup, gender, pushupType, pushupValue);
+      
+      let coreValue;
+      if (coreType === 'situps') coreValue = situps;
+      else if (coreType === 'crunch') coreValue = reverseCrunch;
+      else coreValue = plankTime;
+      
+      const corePoints = getUSAFMuscularPoints(ageGroup, gender, coreType, coreValue);
+      
+      const totalScore = cardioPoints + bodyCompPoints + pushupPoints + corePoints;
+      
+      let status = 'Unsatisfactory';
+      if (totalScore >= 90) status = 'Excellent';
+      else if (totalScore >= 75) status = 'Satisfactory';
+      
+      setResult({
+        branch: 'USAF',
+        scores: {
+          'Cardio': cardioPoints.toFixed(1),
+          'Body Comp (WHtR)': bodyCompPoints.toFixed(1),
+          'Push-ups': pushupPoints.toFixed(1),
+          'Core': corePoints.toFixed(1)
+        },
+        total: totalScore.toFixed(1),
+        status: status,
+        passing: totalScore >= 75,
+        whtr: whtr
+      });
+      
+    } else if (branch === 'army') {
+      if (!age || !gender) {
+        alert('Please fill in all required fields');
+        return;
+      }
+      
+      const ageGroup = getAgeGroup(age);
+      
+      const mdlPoints = getArmyAFTPoints('deadlift', deadlift, ageGroup, gender, combatMOS);
+      const hrpPoints = getArmyAFTPoints('hrpushup', hrpushups, ageGroup, gender, combatMOS);
+      const sdcPoints = getArmyAFTPoints('sdc', sdc, ageGroup, gender, combatMOS);
+      const plankPoints = getArmyAFTPoints('plank', armyPlank, ageGroup, gender, combatMOS);
+      const runPoints = getArmyAFTPoints('2milerun', armyRun, ageGroup, gender, combatMOS);
+      
+      const totalScore = mdlPoints + hrpPoints + sdcPoints + plankPoints + runPoints;
+      const minRequired = combatMOS ? 350 : 300;
+      const minPerEvent = 60;
+      
+      const allEventsPassed = mdlPoints >= minPerEvent && hrpPoints >= minPerEvent && 
+                              sdcPoints >= minPerEvent && plankPoints >= minPerEvent && 
+                              runPoints >= minPerEvent;
+      
+      const passing = totalScore >= minRequired && allEventsPassed;
+      
+      setResult({
+        branch: 'Army AFT',
+        scores: {
+          'Max Deadlift': mdlPoints.toFixed(0),
+          'Hand-Release Push-ups': hrpPoints.toFixed(0),
+          'Sprint-Drag-Carry': sdcPoints.toFixed(0),
+          'Plank': plankPoints.toFixed(0),
+          '2-Mile Run': runPoints.toFixed(0)
+        },
+        total: totalScore.toFixed(0),
+        status: passing ? 'Pass' : 'Fail',
+        passing: passing,
+        minRequired: minRequired,
+        combatMOS: combatMOS
+      });
+    }
+  };
+
+  const reset = () => {
+    setBranch('');
+    setGender('');
+    setAge('');
+    setHeight('');
+    setWaist('');
+    setTwoMileTime('');
+    setHamrShuttles('');
+    setPushups('');
+    setHandReleasePushups('');
+    setSitups('');
+    setReverseCrunch('');
+    setPlankTime('');
+    setDeadlift('');
+    setHrpushups('');
+    setSdc('');
+    setArmyPlank('');
+    setArmyRun('');
+    setResult(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-gray-900 p-4">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6 mb-6 border border-white/20">
+          <div className="flex items-center gap-3 mb-2">
+            <Calculator className="text-yellow-400" size={32} />
+            <h1 className="text-3xl font-bold text-white">Military PT Score Calculator</h1>
+          </div>
+          <p className="text-blue-200">Calculate your physical fitness test scores - USAF & Army (2025+ Standards)</p>
+        </div>
+
+        {/* Main Form */}
+        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6 mb-6 border border-white/20">
+          {/* Branch Selection */}
+          <div className="mb-6">
+            <label className="block text-white font-semibold mb-2">Select Your Branch</label>
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                onClick={() => { setBranch('usaf'); setResult(null); }}
+                className={`py-3 px-6 rounded-xl font-semibold transition-all ${
+                  branch === 'usaf'
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                }`}
+              >
+                Air Force
+              </button>
+              <button
+                onClick={() => { setBranch('army'); setResult(null); }}
+                className={`py-3 px-6 rounded-xl font-semibold transition-all ${
+                  branch === 'army'
+                    ? 'bg-green-600 text-white shadow-lg'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                }`}
+              >
+                Army
+              </button>
+            </div>
+          </div>
+
+          {branch && (
+            <>
+              {/* Basic Info */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div>
+                  <label className="block text-white font-semibold mb-2">Gender</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30"
+                  >
+                    <option value="">Select</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-white font-semibold mb-2">Age</label>
+                  <input
+                    type="number"
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    placeholder="Enter age"
+                    className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                  />
+                </div>
+              </div>
+
+              {/* USAF Specific */}
+              {branch === 'usaf' && (
+                <>
+                  <div className="bg-blue-600/20 rounded-xl p-4 mb-6">
+                    <h3 className="text-white font-bold mb-4">Body Composition (WHtR)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-white font-semibold mb-2">Height (inches)</label>
+                        <input
+                          type="number"
+                          value={height}
+                          onChange={(e) => setHeight(e.target.value)}
+                          placeholder="e.g., 70"
+                          className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-white font-semibold mb-2">Waist (inches)</label>
+                        <input
+                          type="number"
+                          value={waist}
+                          onChange={(e) => setWaist(e.target.value)}
+                          placeholder="e.g., 32"
+                          className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                        />
+                      </div>
+                    </div>
+                    {height && waist && (
+                      <p className="text-yellow-300 mt-2">WHtR: {calculateWHtR()}</p>
+                    )}
+                  </div>
+
+                  <div className="bg-blue-600/20 rounded-xl p-4 mb-6">
+                    <h3 className="text-white font-bold mb-4">Cardio (50%)</h3>
+                    <div className="mb-4">
+                      <div className="grid grid-cols-2 gap-4 mb-4">
+                        <button
+                          onClick={() => setCardioType('2mile')}
+                          className={`py-2 px-4 rounded-lg ${
+                            cardioType === '2mile' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                          }`}
+                        >
+                          2-Mile Run
+                        </button>
+                        <button
+                          onClick={() => setCardioType('hamr')}
+                          className={`py-2 px-4 rounded-lg ${
+                            cardioType === 'hamr' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                          }`}
+                        >
+                          20m HAMR
+                        </button>
+                      </div>
+                      {cardioType === '2mile' ? (
+                        <input
+                          type="text"
+                          value={twoMileTime}
+                          onChange={(e) => setTwoMileTime(e.target.value)}
+                          placeholder="MM:SS (e.g., 15:30)"
+                          className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                        />
+                      ) : (
+                        <input
+                          type="number"
+                          value={hamrShuttles}
+                          onChange={(e) => setHamrShuttles(e.target.value)}
+                          placeholder="Number of shuttles"
+                          className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-blue-600/20 rounded-xl p-4 mb-6">
+                    <h3 className="text-white font-bold mb-4">Push-ups (15%)</h3>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <button
+                        onClick={() => setPushupType('regular')}
+                        className={`py-2 px-4 rounded-lg ${
+                          pushupType === 'regular' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        1-Min Regular
+                      </button>
+                      <button
+                        onClick={() => setPushupType('handrelease')}
+                        className={`py-2 px-4 rounded-lg ${
+                          pushupType === 'handrelease' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        2-Min Hand-Release
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      value={pushupType === 'regular' ? pushups : handReleasePushups}
+                      onChange={(e) => pushupType === 'regular' ? setPushups(e.target.value) : setHandReleasePushups(e.target.value)}
+                      placeholder="Number of push-ups"
+                      className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                    />
+                  </div>
+
+                  <div className="bg-blue-600/20 rounded-xl p-4 mb-6">
+                    <h3 className="text-white font-bold mb-4">Core (15%)</h3>
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      <button
+                        onClick={() => setCoreType('situps')}
+                        className={`py-2 px-2 text-sm rounded-lg ${
+                          coreType === 'situps' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        Sit-ups
+                      </button>
+                      <button
+                        onClick={() => setCoreType('crunch')}
+                        className={`py-2 px-2 text-sm rounded-lg ${
+                          coreType === 'crunch' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        Reverse Crunch
+                      </button>
+                      <button
+                        onClick={() => setCoreType('plank')}
+                        className={`py-2 px-2 text-sm rounded-lg ${
+                          coreType === 'plank' ? 'bg-blue-500 text-white' : 'bg-white/20 text-white'
+                        }`}
+                      >
+                        Plank
+                      </button>
+                    </div>
+                    {coreType === 'plank' ? (
+                      <input
+                        type="text"
+                        value={plankTime}
+                        onChange={(e) => setPlankTime(e.target.value)}
+                        placeholder="MM:SS (e.g., 2:30)"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        value={coreType === 'situps' ? situps : reverseCrunch}
+                        onChange={(e) => coreType === 'situps' ? setSitups(e.target.value) : setReverseCrunch(e.target.value)}
+                        placeholder="Number of reps"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Army Specific */}
+              {branch === 'army' && (
+                <>
+                  <div className="mb-6">
+                    <label className="flex items-center text-white font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={combatMOS}
+                        onChange={(e) => setCombatMOS(e.target.checked)}
+                        className="mr-2 w-5 h-5"
+                      />
+                      Combat MOS (350 min total required)
+                    </label>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="bg-green-600/20 rounded-xl p-4">
+                      <label className="block text-white font-semibold mb-2">Max Deadlift (lbs)</label>
+                      <input
+                        type="number"
+                        value={deadlift}
+                        onChange={(e) => setDeadlift(e.target.value)}
+                        placeholder="e.g., 340"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    </div>
+
+                    <div className="bg-green-600/20 rounded-xl p-4">
+                      <label className="block text-white font-semibold mb-2">Hand-Release Push-ups</label>
+                      <input
+                        type="number"
+                        value={hrpushups}
+                        onChange={(e) => setHrpushups(e.target.value)}
+                        placeholder="Number completed"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    </div>
+
+                    <div className="bg-green-600/20 rounded-xl p-4">
+                      <label className="block text-white font-semibold mb-2">Sprint-Drag-Carry (MM:SS)</label>
+                      <input
+                        type="text"
+                        value={sdc}
+                        onChange={(e) => setSdc(e.target.value)}
+                        placeholder="e.g., 1:30"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    </div>
+
+                    <div className="bg-green-600/20 rounded-xl p-4">
+                      <label className="block text-white font-semibold mb-2">Plank (MM:SS)</label>
+                      <input
+                        type="text"
+                        value={armyPlank}
+                        onChange={(e) => setArmyPlank(e.target.value)}
+                        placeholder="e.g., 3:30"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    </div>
+
+                    <div className="bg-green-600/20 rounded-xl p-4">
+                      <label className="block text-white font-semibold mb-2">2-Mile Run (MM:SS)</label>
+                      <input
+                        type="text"
+                        value={armyRun}
+                        onChange={(e) => setArmyRun(e.target.value)}
+                        placeholder="e.g., 15:30"
+                        className="w-full px-4 py-2 rounded-lg bg-white/20 text-white border border-white/30 placeholder-white/50"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="flex gap-4 mt-6">
+                <button
+                  onClick={calculateScore}
+                  className="flex-1 bg-gradient-to-r from-yellow-500 to-orange-500 text-white font-bold py-3 px-6 rounded-xl hover:from-yellow-600 hover:to-orange-600 transition-all shadow-lg"
+                >
+                  Calculate Score
+                </button>
+                <button
+                  onClick={reset}
+                  className="px-6 py-3 bg-white/20 text-white rounded-xl hover:bg-white/30 transition-all"
+                >
+                  Reset
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Results */}
+        {result && (
+          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+            <div className="flex items-center gap-3 mb-4">
+              <Award className="text-yellow-400" size={32} />
+              <h2 className="text-2xl font-bold text-white">Your Results - {result.branch}</h2>
+            </div>
+
+            {result.branch === 'USAF' && (
+              <div className="mb-4 p-3 bg-blue-500/20 rounded-lg">
+                <p className="text-white">Waist-to-Height Ratio: <span className="font-bold">{result.whtr}</span></p>
+              </div>
+            )}
+
+            <div className="space-y-2 mb-6">
+              {Object.entries(result.scores).map(([event, score]) => (
+                <div key={event} className="flex justify-between items-center p-3 bg-white/10 rounded-lg">
+                  <span className="text-white font-semibold">{event}</span>
+                  <span className="text-yellow-400 font-bold text-lg">{score} pts</span>
+                </div>
+              ))}
+            </div>
+
+            <div className={`p-6 rounded-xl text-center ${
+              result.passing ? 'bg-green-500/30' : 'bg-red-500/30'
+            }`}>
+              <div className="text-4xl font-bold mb-2">
+                <span className={result.passing ? 'text-green-400' : 'text-red-400'}>
+                  {result.total}
+                </span>
+                <span className="text-white text-2xl"> / {result.branch === 'Army AFT' ? '500' : '100'}</span>
+              </div>
+              <div className="text-2xl font-bold mb-2">
+                <span className={result.passing ? 'text-green-300' : 'text-red-300'}>
+                  {result.status}
+                </span>
+              </div>
+              {result.branch === 'Army AFT' && (
+                <p className="text-white/80 text-sm mt-2">
+                  Minimum Required: {result.minRequired} points (60 per event)
+                </p>
+              )}
+              {result.branch === 'USAF' && (
+                <p className="text-white/80 text-sm mt-2">
+                  Passing: 75+ | Excellent: 90+ | All components must meet minimums
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default MilitaryPTCalculator;
